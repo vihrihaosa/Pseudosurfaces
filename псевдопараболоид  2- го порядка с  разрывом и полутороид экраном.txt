@@ -1,0 +1,204 @@
+import numpy as np
+import matplotlib.pyplot as plt
+from mpl_toolkits.mplot3d import Axes3D
+
+# Настраиваем стиль
+plt.style.use('seaborn-v0_8-whitegrid')
+plt.rcParams.update({'font.size': 11, 'font.family': 'sans-serif'})
+
+# ==============================================================================
+# ПАРАМЕТРЫ ФИГУРЫ И ВРАЩЕНИЯ
+# ==============================================================================
+f = 2.0       # Фокусное расстояние парабол
+R = 8.0       # Радиус смещения оси вращения вверх
+h = 0.1       # Радиус полутороидального экваториального закрытия
+
+a = (R**2) / (4 * f)  # Ширина параболической ветви до полюса
+
+# ==============================================================================
+# ШАГ 1: ДВЕ РАЗВЕДЁННЫЕ ПАРАБОЛИЧЕСКИЕ ВЕТВИ
+# ==============================================================================
+
+# Левая ветвь:
+# вершина находится в точке x = -h
+s_left = np.linspace(a, 0, 220)
+x_left = -h - s_left
+y_left = np.sqrt(4 * f * s_left)
+
+# Правая ветвь:
+# вершина находится в точке x = +h
+s_right = np.linspace(0, a, 220)
+x_right = h + s_right
+y_right = np.sqrt(4 * f * s_right)
+
+# ==============================================================================
+# ШАГ 2: ЭКВАТОРИАЛЬНОЕ ПОЛУТОРОИДАЛЬНОЕ ЗАКРЫТИЕ
+# ==============================================================================
+# В 2D-сечении полутороид задаётся нижней полуокружностью радиуса h.
+# После вращения вокруг оси X эта дуга образует внешний полутороид.
+#
+# Точки соединения:
+# левая вершина  (-h, 0)
+# правая вершина (+h, 0)
+
+theta = np.linspace(np.pi, 0, 120)
+
+x_torus = h * np.cos(theta)
+y_torus = -h * np.sin(theta)
+
+# ==============================================================================
+# ОБЪЕДИНЯЕМ ОБРАЗУЮЩУЮ
+# ==============================================================================
+x_full = np.concatenate((x_left, x_torus, x_right))
+y_full = np.concatenate((y_left, y_torus, y_right))
+
+# ==============================================================================
+# РАДИУС ВРАЩЕНИЯ
+# ==============================================================================
+# Ось вращения находится на уровне y = R.
+# Радиус вращения равен расстоянию от профиля до оси вращения:
+r_x = R - y_full
+
+# ==============================================================================
+# ФОКУСЫ С УЧЁТОМ РАЗВЕДЕНИЯ
+# ==============================================================================
+F_left = -h - f
+F_right = h + f
+
+V_left = -h
+V_right = h
+
+# ==============================================================================
+# ВИЗУАЛИЗАЦИЯ: 2D СХЕМА И 3D ПОВЕРХНОСТЬ
+# ==============================================================================
+fig = plt.figure(figsize=(16, 7))
+
+# ------------------------------------------------------------------------------
+# ГРАФИК 1: 2D СХЕМА
+# ------------------------------------------------------------------------------
+ax1 = fig.add_subplot(121)
+
+# Линия фокусов
+ax1.axhline(0, color='gray', linestyle='-.', linewidth=1.5,
+            label='Линия фокусов / директриса разведения')
+
+# Ось вращения
+ax1.axhline(R, color='red', linestyle='--', linewidth=2,
+            label=f'Ось вращения y={R}')
+
+# Основная образующая
+ax1.plot(x_full, y_full, 'b-', linewidth=3,
+         label=f'Образующая с полутороидом h={h}')
+
+# Зеркальный профиль относительно оси вращения
+ax1.plot(x_full, 2 * R - y_full, 'b:', linewidth=2, alpha=0.5,
+         label='Зеркальный профиль')
+
+# Полутороидальное закрытие выделяем отдельно
+ax1.plot(x_torus, y_torus, color='black', linewidth=4,
+         label='Полутороидальное закрытие')
+
+# Фокусы
+ax1.plot(F_left, 0, 'g*', markersize=12, label='Фокусы')
+ax1.plot(F_right, 0, 'g*', markersize=12)
+
+# Вершины парабол
+ax1.plot(V_left, 0, 'ko', markersize=7, label='Вершины парабол')
+ax1.plot(V_right, 0, 'ko', markersize=7)
+
+# Оформление 2D
+ax1.set_title('2D-сечение: экваториальное закрытие полутороидом', fontsize=14, fontweight='bold')
+ax1.set_xlabel('Ось X / ось вращения', fontweight='bold')
+ax1.set_ylabel('Ось Y', fontweight='bold')
+ax1.axis('equal')
+ax1.legend(loc='lower center', fontsize=9, bbox_to_anchor=(0.5, -0.32), ncol=2)
+ax1.grid(True, alpha=0.3)
+
+# ------------------------------------------------------------------------------
+# ГРАФИК 2: 3D ПОВЕРХНОСТЬ
+# ------------------------------------------------------------------------------
+ax2 = fig.add_subplot(122, projection='3d')
+
+# Углы вращения
+phi = np.linspace(0, 2 * np.pi, 180)
+
+# 3D сетка
+X_mesh, Phi_mesh = np.meshgrid(x_full, phi)
+R_mesh, _ = np.meshgrid(r_x, phi)
+
+# Переход в 3D координаты
+Y_mesh = R_mesh * np.cos(Phi_mesh)
+Z_mesh = R_mesh * np.sin(Phi_mesh)
+
+# Построение основной поверхности
+surf = ax2.plot_surface(
+    X_mesh, Y_mesh, Z_mesh,
+    cmap='coolwarm',
+    alpha=0.92,
+    edgecolor='none',
+    antialiased=True
+)
+
+# Ось вращения
+ax2.plot(
+    [x_full.min(), x_full.max()],
+    [0, 0],
+    [0, 0],
+    color='red',
+    linestyle='--',
+    linewidth=3,
+    label='Ось вращения'
+)
+
+# Отметим границы полутороида в 3D
+circle_phi = np.linspace(0, 2 * np.pi, 240)
+
+for x0 in [V_left, V_right]:
+    ax2.plot(
+        np.full_like(circle_phi, x0),
+        R * np.cos(circle_phi),
+        R * np.sin(circle_phi),
+        color='black',
+        linewidth=1.5
+    )
+
+# Экваториальное максимальное кольцо полутороида
+ax2.plot(
+    np.full_like(circle_phi, 0.0),
+    (R + h) * np.cos(circle_phi),
+    (R + h) * np.sin(circle_phi),
+    color='black',
+    linewidth=2.5,
+    label='Экваториальное кольцо полутороида'
+)
+
+# Настройка 3D осей
+ax2.set_title('3D псевдоэллипсоид с экваториальным полутороидом', fontsize=14, fontweight='bold')
+ax2.set_xlabel('X — ось вращения')
+ax2.set_ylabel('Y')
+ax2.set_zlabel('Z')
+
+# Выравнивание масштабов
+max_range = np.array([
+    X_mesh.max() - X_mesh.min(),
+    Y_mesh.max() - Y_mesh.min(),
+    Z_mesh.max() - Z_mesh.min()
+]).max() / 2.0
+
+mid_x = (X_mesh.max() + X_mesh.min()) * 0.5
+mid_y = (Y_mesh.max() + Y_mesh.min()) * 0.5
+mid_z = (Z_mesh.max() + Z_mesh.min()) * 0.5
+
+ax2.set_xlim(mid_x - max_range, mid_x + max_range)
+ax2.set_ylim(mid_y - max_range, mid_y + max_range)
+ax2.set_zlim(mid_z - max_range, mid_z + max_range)
+
+# Убираем лишние панели
+ax2.xaxis.pane.fill = False
+ax2.yaxis.pane.fill = False
+ax2.zaxis.pane.fill = False
+
+ax2.legend(loc='upper right')
+
+plt.tight_layout()
+plt.show()
